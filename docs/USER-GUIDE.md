@@ -102,7 +102,7 @@ Known limitations are listed in [KNOWN-ISSUES.md](../KNOWN-ISSUES.md).
 
 ## Compatibility Status
 
-Version 0.3.0 has been tested in single-player with normal and refrigerated Feed
+Version 0.4.0 has been tested in single-player with normal and refrigerated Feed
 Boxes, distant bases, category filters, full destinations, construction and
 destruction, restarts, and active Pal consumption.
 

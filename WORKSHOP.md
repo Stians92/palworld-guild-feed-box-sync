@@ -57,7 +57,7 @@ check after the initial startup.
 [b]Co-op:[/b] Install Guild Feed Box Sync on the player hosting the world. Other
 players are intended to join without installing it and should continue to see
 ordinary Feed Boxes. This has not yet been confirmed with an unmodded guest, so
-multiplayer support should be considered experimental in version 0.3.0.
+multiplayer support should be considered experimental in version 0.4.0.
 
 Windows dedicated-server files are included, but dedicated-server use and
 servers containing multiple guilds have not yet been tested.
@@ -112,11 +112,11 @@ servers containing multiple guilds have not yet been tested.
 10. Subscribe to the hidden item, remove or disable the local development copy,
     and smoke-test the actual subscribed installation before making it public.
 
-**0.3.0 change note:** Significantly reduced frame-time spikes while food is
-being balanced. This update caches stable game data, avoids duplicate Feed Box
-inventory reads, handles unreadable filter state conservatively, and bounds
-expired internal cooldown data. Balancing behavior and existing vanilla Feed Box
-support are unchanged.
+**0.4.0 change note:** Further reduces frame-time spikes by replacing global
+Feed Box scans with event-driven discovery and spreading inventory snapshots
+across game-thread callbacks. Live construction and destruction now use a
+shorter readiness check, transfer verification handles transient box state more
+safely, and each request can move up to 1,000 items.
 
 Every future upload must change the `Version` string in `mod/Info.json` before
 building the package.

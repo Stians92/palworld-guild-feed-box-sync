@@ -21,7 +21,7 @@ still awaits multiplayer validation.
 
 ## Current status
 
-Version 0.3.0 substantially reduces game-thread work during active balancing by
+Version 0.4.0 substantially reduces game-thread work during active balancing by
 caching stable reflected metadata and native helpers and by reading each Feed Box
 slot array once per pass. It also fails closed when a destination filter cannot
 be read and bounds expired route cooldown state. Automatic transfers remain
@@ -63,7 +63,7 @@ yet been validated with an unmodded client on a modded host.
 For a Windows dedicated server, enable global mod loading and list
 `UE4SSExperimentalPW` before `GuildFeedBox` in `Mods/PalModSettings.ini`. The
 package contains the official Windows server installation rule, but dedicated-
-server runtime remains untested and should be treated as experimental in 0.3.0.
+server runtime remains untested and should be treated as experimental in 0.4.0.
 
 ## How synchronization works
 
