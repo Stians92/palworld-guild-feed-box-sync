@@ -7,7 +7,11 @@ local Policy = require("runtime_policy")
 local MOD = "GuildFeedBox"
 local concreteByActorKey = {}
 local actorByKey = {}
-local discoveryPass = 0
+local boxSnapshotByKey = {}
+local snapshotCursor = 1
+local snapshotTick = 0
+local lastPlanTick = 0
+local discoveryTick = 0
 local stableObjectKey
 local reflectedMemberCache = { functions = {}, properties = {} }
 local networkItemCache
@@ -402,27 +406,7 @@ local function refreshActorCache()
         end
     end
     actorByKey = refreshed
-    discoveryPass = 0
-end
-
-local function discoverBoxes(forceRefresh)
-    discoveryPass = discoveryPass + 1
-    if forceRefresh or next(actorByKey) == nil
-        or discoveryPass >= Config.FULL_DISCOVERY_EVERY_PASSES then
-        refreshActorCache()
-    end
-
-    local boxes = {}
-    for key, actor in pairs(actorByKey) do
-        if valid(actor) then
-            table.insert(boxes, resolveBox(actor))
-        else
-            actorByKey[key] = nil
-            concreteByActorKey[key] = nil
-        end
-    end
-    table.sort(boxes, function(a, b) return a.key < b.key end)
-    return boxes
+    discoveryTick = 0
 end
 
 local function boxAcceptsItem(box, itemTypeB)
@@ -701,7 +685,20 @@ local function logReadinessDiagnostics(boxes)
 end
 
 local function verifyPendingTransfer(boxes)
-    if pendingTransfer == nil then return end
+    if pendingTransfer == nil then return true end
+    if actorByKey[pendingTransfer.destinationBoxKey] == nil
+        or actorByKey[pendingTransfer.sourceBoxKey] == nil then
+        log(string.format("BALANCE could not verify %s because an endpoint unloaded; replanning",
+            pendingTransfer.itemId))
+        pendingTransfer = nil
+        return true
+    end
+
+    local destinationSnapshot = boxSnapshotByKey[pendingTransfer.destinationBoxKey]
+    if destinationSnapshot == nil or destinationSnapshot.pass <= pendingTransfer.submitTick then
+        return false
+    end
+
     local destinationBox, sourceBox
     for _, box in ipairs(boxes) do
         if box.key == pendingTransfer.destinationBoxKey then destinationBox = box break end
@@ -716,6 +713,13 @@ local function verifyPendingTransfer(boxes)
             break
         end
     end
+    local destinationApplied = Policy.transferOutcome(pendingTransfer, destinationSlot, nil) == "applied"
+    local sourceSnapshot = boxSnapshotByKey[pendingTransfer.sourceBoxKey]
+    if not destinationApplied
+        and (sourceSnapshot == nil or sourceSnapshot.pass <= pendingTransfer.submitTick) then
+        return false
+    end
+
     local sourceSlot
     for _, slot in ipairs(sourceBox and sourceBox.slots or {}) do
         if slot.slotIdIndex == pendingTransfer.sourceSlotIndex then
@@ -745,43 +749,42 @@ local function verifyPendingTransfer(boxes)
             pendingTransfer.itemId, Config.ROUTE_COOLDOWN_PASSES))
     end
     pendingTransfer = nil
+    return true
 end
 
-local function runBalanceTick()
-    local perfEnabled = Config.ENABLE_PERF_LOGGING == true
-    local tickStarted = perfEnabled and os.clock() or 0
-    local snapshotMs, planMs, submitMs = 0, 0, 0
-    local function finishPerformance(state, boxCount)
-        if not perfEnabled then return end
-        local totalMs = (os.clock() - tickStarted) * 1000
-        if totalMs >= Config.PERF_LOG_THRESHOLD_MS then
-            log(string.format(
-                "PERF state=%s total=%.2fms snapshot=%.2fms plan=%.2fms submit=%.2fms boxes=%d",
-                state, totalMs, snapshotMs, planMs, submitMs, boxCount or 0))
+local function prioritizeSnapshotKey(wantedKey)
+    for index, key in ipairs(sortedMapKeys(actorByKey)) do
+        if key == wantedKey then
+            snapshotCursor = index
+            return
         end
     end
+end
+
+local function runBalancePass(boxes)
+    local perfEnabled = Config.ENABLE_PERF_LOGGING == true
+    local planMs, submitMs = 0, 0
 
     balancePass = balancePass + 1
-    local boxes = discoverBoxes()
-    if perfEnabled then snapshotMs = (os.clock() - tickStarted) * 1000 end
     if #boxes < 2 then
         readinessSignature = nil
         readinessPasses = 0
         logBalanceState("insufficient-boxes", "balance waiting for at least two loaded Feed Boxes")
-        finishPerformance("insufficient-boxes", #boxes)
-        return
+        return "insufficient-boxes", planMs, submitMs
     end
     if not hasServerAuthority(boxes) then
         logBalanceState("not-authority", "balance inactive: this process has no server authority")
-        finishPerformance("not-authority", #boxes)
-        return
+        return "not-authority", planMs, submitMs
     end
-    verifyPendingTransfer(boxes)
+    if not verifyPendingTransfer(boxes) then
+        logBalanceState("awaiting-verification",
+            "balance waiting for fresh post-transfer endpoint snapshots")
+        return "awaiting-verification", planMs, submitMs
+    end
     if not checkAutomaticReadiness(boxes) then
         logBalanceState("warming-up",
             string.format("balance waiting for %d stable world-readiness passes", Config.READINESS_PASSES))
-        finishPerformance("warming-up", #boxes)
-        return
+        return "warming-up", planMs, submitMs
     end
     logReadinessDiagnostics(boxes)
 
@@ -804,7 +807,9 @@ local function runBalanceTick()
                 destinationBoxKey = selected.destinationBox.key,
                 destinationSlotIndex = selected.destination.slotIdIndex,
                 destinationCountBefore = selected.destination.count,
+                submitTick = snapshotTick,
             }
+            prioritizeSnapshotKey(selected.destinationBox.key)
         end
         if perfEnabled then submitMs = (os.clock() - submitStarted) * 1000 end
     elseif plannedCount == 0 then
@@ -816,7 +821,73 @@ local function runBalanceTick()
             string.format("balance paused: %d planned moves; %d routes cooling down or awaiting capacity",
                 plannedCount, coolingCount))
     end
-    finishPerformance(state, #boxes)
+    return state, planMs, submitMs
+end
+
+local function finishPerformance(tickStarted, state, snapshotMs, planMs, submitMs, boxCount)
+    if Config.ENABLE_PERF_LOGGING ~= true then return end
+    local totalMs = (os.clock() - tickStarted) * 1000
+    if totalMs >= Config.PERF_LOG_THRESHOLD_MS then
+        log(string.format(
+            "PERF state=%s total=%.2fms snapshot=%.2fms plan=%.2fms submit=%.2fms boxes=%d",
+            state, totalMs, snapshotMs, planMs, submitMs, boxCount or 0))
+    end
+end
+
+local function workerTick()
+    local perfEnabled = Config.ENABLE_PERF_LOGGING == true
+    local tickStarted = perfEnabled and os.clock() or 0
+    snapshotTick = snapshotTick + 1
+    discoveryTick = discoveryTick + 1
+    if next(actorByKey) == nil or discoveryTick >= Config.FULL_DISCOVERY_EVERY_TICKS then
+        refreshActorCache()
+    end
+
+    for key, actor in pairs(actorByKey) do
+        if not valid(actor) then
+            actorByKey[key] = nil
+            concreteByActorKey[key] = nil
+            boxSnapshotByKey[key] = nil
+        end
+    end
+    for key in pairs(boxSnapshotByKey) do
+        if actorByKey[key] == nil then boxSnapshotByKey[key] = nil end
+    end
+
+    local sortedKeys = sortedMapKeys(actorByKey)
+    local snapshotKeys
+    snapshotKeys, snapshotCursor = Policy.selectSnapshotKeys(
+        sortedKeys, snapshotCursor, Config.SNAPSHOT_BOXES_PER_TICK)
+    for _, key in ipairs(snapshotKeys) do
+        local actor = actorByKey[key]
+        if valid(actor) then
+            boxSnapshotByKey[key] = { box = resolveBox(actor), pass = snapshotTick }
+        end
+    end
+    local snapshotMs = perfEnabled and (os.clock() - tickStarted) * 1000 or 0
+
+    local planEveryTicks = math.max(1,
+        math.ceil(Config.BALANCE_INTERVAL_MS / Config.SNAPSHOT_TICK_MS))
+    if snapshotTick - lastPlanTick < planEveryTicks then
+        finishPerformance(tickStarted, "snapshot", snapshotMs, 0, 0, #sortedKeys)
+        return
+    end
+
+    local boxes, ages = {}, {}
+    for _, key in ipairs(sortedKeys) do
+        local snapshot = boxSnapshotByKey[key]
+        table.insert(ages, snapshot and snapshotTick - snapshot.pass or math.huge)
+        if snapshot then table.insert(boxes, snapshot.box) end
+    end
+    if #sortedKeys > 0 and not Policy.snapshotSetIsFresh(
+        ages, #sortedKeys, Config.SNAPSHOT_BOXES_PER_TICK) then
+        finishPerformance(tickStarted, "snapshot-set-stale", snapshotMs, 0, 0, #sortedKeys)
+        return
+    end
+
+    lastPlanTick = snapshotTick
+    local state, planMs, submitMs = runBalancePass(boxes)
+    finishPerformance(tickStarted, state, snapshotMs, planMs, submitMs, #boxes)
 end
 
 local feedBoxClassSet = {}
@@ -833,6 +904,7 @@ safe("register concrete-model hook", function()
             local className = actor:GetClass():GetFName():ToString()
             if feedBoxClassSet[className] then
                 local key = stableObjectKey(actor)
+                if actorByKey[key] ~= actor then boxSnapshotByKey[key] = nil end
                 actorByKey[key] = actor
                 concreteByActorKey[key] = model
                 log(string.format("captured concrete model for %s: %s class=%s",
@@ -849,8 +921,8 @@ if Config.ENABLE_TRANSFERS then
         if type(LoopInGameThreadWithDelay) ~= "function" then
             error("UE4SS Delayed Actions API is unavailable; automatic transfers disabled")
         end
-        balanceLoopHandle = LoopInGameThreadWithDelay(Config.BALANCE_INTERVAL_MS, function()
-            safe("balance tick", runBalanceTick)
+        balanceLoopHandle = LoopInGameThreadWithDelay(Config.SNAPSHOT_TICK_MS, function()
+            safe("snapshot tick", workerTick)
         end)
         if type(balanceLoopHandle) ~= "number" then
             error("UE4SS did not create the balance loop; automatic transfers disabled")
@@ -860,5 +932,6 @@ if Config.ENABLE_TRANSFERS then
     balanceLoopStarted = ok and type(balanceLoopHandle) == "number"
 end
 
-log(string.format("loaded production build. automatic transfers=%s interval=%dms.",
-    tostring(balanceLoopStarted), Config.BALANCE_INTERVAL_MS))
+log(string.format(
+    "loaded production build. automatic transfers=%s snapshot interval=%dms planning interval=%dms.",
+    tostring(balanceLoopStarted), Config.SNAPSHOT_TICK_MS, Config.BALANCE_INTERVAL_MS))

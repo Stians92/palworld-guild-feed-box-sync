@@ -4,12 +4,13 @@ local Config = {}
 -- authority. Clients may keep the mod installed without submitting moves.
 Config.ENABLE_TRANSFERS = true
 
--- Submit only one request per pass, then re-read replicated state. This avoids
--- building a batch from stale slot contents while remaining fast enough to
--- converge after a base is loaded.
+-- Resolve only a few boxes per game-thread callback, but keep planning and
+-- transfer cooldowns on the existing five-second cadence.
+Config.SNAPSHOT_TICK_MS = 1000
+Config.SNAPSHOT_BOXES_PER_TICK = 3
 Config.BALANCE_INTERVAL_MS = 5000
 Config.MAX_ITEMS_PER_REQUEST = 500
-Config.FULL_DISCOVERY_EVERY_PASSES = 12
+Config.FULL_DISCOVERY_EVERY_TICKS = 60
 Config.READINESS_PASSES = 8
 Config.ROUTE_COOLDOWN_PASSES = 12
 

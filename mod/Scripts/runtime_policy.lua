@@ -30,6 +30,37 @@ function Policy.pruneExpiredCooldowns(cooldowns, currentPass)
     end
 end
 
+function Policy.selectSnapshotKeys(sortedKeys, cursor, perTick)
+    local keyCount = type(sortedKeys) == "table" and #sortedKeys or 0
+    if keyCount == 0 then return {}, 1 end
+
+    cursor = type(cursor) == "number" and math.floor(cursor) or 1
+    cursor = ((cursor - 1) % keyCount) + 1
+    perTick = type(perTick) == "number" and math.max(0, math.floor(perTick)) or 0
+
+    local selected = {}
+    local selectedCount = math.min(perTick, keyCount)
+    for offset = 0, selectedCount - 1 do
+        table.insert(selected, sortedKeys[((cursor + offset - 1) % keyCount) + 1])
+    end
+    local nextCursor = ((cursor + selectedCount - 1) % keyCount) + 1
+    return selected, nextCursor
+end
+
+function Policy.snapshotSetIsFresh(ages, boxCount, perTick)
+    if type(ages) ~= "table" or type(boxCount) ~= "number"
+        or type(perTick) ~= "number" or boxCount <= 0 or perTick <= 0 then
+        return false
+    end
+    if #ages ~= boxCount then return false end
+
+    local maximumAge = 2 * (boxCount / perTick + 1)
+    for _, age in ipairs(ages) do
+        if type(age) ~= "number" or age < 0 or age >= maximumAge then return false end
+    end
+    return true
+end
+
 function Policy.transferOutcome(pending, destinationSlot, sourceSlot)
     if type(pending) ~= "table" then return "cooldown" end
 

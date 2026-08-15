@@ -73,10 +73,12 @@ boxes by their validated guild ID, and plans each food item independently.
 Eligible boxes are assigned equal quantities where possible; stable ordering
 decides which boxes receive unavoidable remainders.
 
-The runtime submits at most one native move request every five seconds, capped
-at 500 items and the source and destination stack limits. It then reads the
-containers again before choosing another move. Large inventories or many item
-types therefore equalize gradually rather than changing all at once.
+The runtime snapshots up to three Feed Boxes each second, spreading inventory
+reads across game-thread callbacks instead of scanning every box at once. It
+plans at five-second intervals and submits at most one native move per plan,
+capped at 500 items and the source and destination stack limits. Large
+inventories or many item types therefore equalize gradually rather than changing
+all at once.
 
 Balancing begins after the discovered box set remains stable for eight scans,
 normally about 40 seconds. Building or destroying a box restarts that readiness
@@ -172,13 +174,14 @@ The packaging script produces a Palworld Mod Uploader archive ending in
 regression tests and Windows package validation for pushes and pull requests
 targeting `main`.
 
-The automatic executor uses one UE4SS `LoopInGameThreadWithDelay` action, submits
-at most one move per interval, and reads containers again before selecting the
-next move. It does not run Lua or touch UObjects from UE4SS's asynchronous thread.
-It fails closed unless the delayed-actions API is available and a Feed Box actor
-reports server authority. Any change to the loaded box set restarts its readiness
-delay. Each pass selects the largest capacity-compatible deficit so small
-corrections caused by live food consumption cannot starve larger moves.
+The automatic executor uses one UE4SS `LoopInGameThreadWithDelay` action. It
+snapshots up to three boxes per one-second callback, plans every five seconds,
+and submits at most one move per planning pass. It does not run Lua or touch
+UObjects from UE4SS's asynchronous thread. It fails closed unless the delayed-
+actions API is available and a Feed Box actor reports server authority. Any
+change to the loaded box set restarts its readiness delay. Each pass selects the
+largest capacity-compatible deficit so small corrections caused by live food
+consumption cannot starve larger moves.
 
 The production build respects each Feed Box's category filters. Raw ingredients
 and prepared food are handled independently. Existing contents in filtered-out
@@ -218,8 +221,9 @@ release:
   capped by source quantity and destination stack capacity.
 - Existing destination stacks must also pass the native `IsMaxStack()` check;
   an unknown capacity is not treated as available space.
-- Only one request is sent per pass; replicated container state is read again
-  before another move is selected.
+- Only one request is sent per planning pass. Verification waits for a fresh
+  post-request endpoint snapshot, and the full rolling snapshot set must remain
+  recent before another move is selected.
 - Every request must produce an observed destination-slot increase or matching
   source-slot decrease on the next scan. A route with no observed change at
   either endpoint cools down for one minute instead of being retried

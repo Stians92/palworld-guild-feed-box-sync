@@ -42,6 +42,30 @@ equal(cooldowns.boundary, nil, "boundary cooldown pruned")
 equal(cooldowns.active, 13, "active cooldown retained")
 equal(cooldowns.malformed, nil, "malformed cooldown pruned")
 
+local selectedKeys, nextCursor = Policy.selectSnapshotKeys(
+    { "box-a", "box-b", "box-c", "box-d", "box-e" }, 4, 3)
+equal(table.concat(selectedKeys, ","), "box-d,box-e,box-a",
+    "snapshot selection wraps in stable order")
+equal(nextCursor, 2, "snapshot cursor advances after wrapped selection")
+
+selectedKeys, nextCursor = Policy.selectSnapshotKeys({ "box-a", "box-b" }, 5, 3)
+equal(table.concat(selectedKeys, ","), "box-a,box-b",
+    "snapshot selection visits each box at most once per tick")
+equal(nextCursor, 1, "oversized cursor and batch normalize deterministically")
+
+selectedKeys, nextCursor = Policy.selectSnapshotKeys({}, 7, 3)
+equal(#selectedKeys, 0, "empty snapshot selection has no keys")
+equal(nextCursor, 1, "empty snapshot selection resets cursor")
+
+equal(Policy.snapshotSetIsFresh({ 0, 1, 2, 3, 4 }, 5, 3), true,
+    "recent full snapshot rotation is fresh")
+equal(Policy.snapshotSetIsFresh({ 0, 1, 2, 3 }, 5, 3), false,
+    "missing box snapshot is stale")
+equal(Policy.snapshotSetIsFresh({ 0, 1, 2, 3, math.huge }, 5, 3), false,
+    "unbounded snapshot age is stale")
+equal(Policy.snapshotSetIsFresh({ 0, 1, 2, 3, 6 }, 5, 3), false,
+    "snapshot outside freshness window is stale")
+
 local pending = {
     itemId = "Baked_Berries",
     destinationCountBefore = 10,
