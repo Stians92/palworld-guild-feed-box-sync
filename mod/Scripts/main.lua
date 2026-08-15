@@ -702,9 +702,12 @@ end
 
 local function verifyPendingTransfer(boxes)
     if pendingTransfer == nil then return end
-    local destinationBox
+    local destinationBox, sourceBox
     for _, box in ipairs(boxes) do
         if box.key == pendingTransfer.destinationBoxKey then destinationBox = box break end
+    end
+    for _, box in ipairs(boxes) do
+        if box.key == pendingTransfer.sourceBoxKey then sourceBox = box break end
     end
     local destinationSlot
     for _, slot in ipairs(destinationBox and destinationBox.slots or {}) do
@@ -713,18 +716,32 @@ local function verifyPendingTransfer(boxes)
             break
         end
     end
+    local sourceSlot
+    for _, slot in ipairs(sourceBox and sourceBox.slots or {}) do
+        if slot.slotIdIndex == pendingTransfer.sourceSlotIndex then
+            sourceSlot = slot
+            break
+        end
+    end
 
-    local applied = destinationSlot
-        and destinationSlot.itemId == pendingTransfer.itemId
-        and destinationSlot.count > pendingTransfer.destinationCountBefore
-    if applied then
+    local outcome = Policy.transferOutcome(pendingTransfer, destinationSlot, sourceSlot)
+    if outcome == "applied" then
         routeCooldownUntil[pendingTransfer.routeKey] = nil
-        log(string.format("BALANCE verified %s destination increase %d -> %d",
-            pendingTransfer.itemId, pendingTransfer.destinationCountBefore, destinationSlot.count))
+        if destinationSlot
+            and destinationSlot.itemId == pendingTransfer.itemId
+            and destinationSlot.count > pendingTransfer.destinationCountBefore then
+            log(string.format("BALANCE verified %s destination increase %d -> %d",
+                pendingTransfer.itemId, pendingTransfer.destinationCountBefore, destinationSlot.count))
+        else
+            local sourceCountAfter = sourceSlot.itemId == pendingTransfer.itemId
+                and sourceSlot.count or 0
+            log(string.format("BALANCE verified %s source decrease %d -> %d",
+                pendingTransfer.itemId, pendingTransfer.sourceCountBefore, sourceCountAfter))
+        end
     else
         routeCooldownUntil[pendingTransfer.routeKey] = balancePass + Config.ROUTE_COOLDOWN_PASSES
         log(string.format(
-            "BALANCE did not observe %s at destination; route cooling down for %d passes",
+            "BALANCE did not observe %s moving at either endpoint; route cooling down for %d passes",
             pendingTransfer.itemId, Config.ROUTE_COOLDOWN_PASSES))
     end
     pendingTransfer = nil
@@ -781,6 +798,9 @@ local function runBalanceTick()
             pendingTransfer = {
                 routeKey = routeKey(selected.groupKey, selected.move),
                 itemId = selected.move.itemId,
+                sourceBoxKey = selected.sourceBox.key,
+                sourceSlotIndex = selected.source.slotIdIndex,
+                sourceCountBefore = selected.source.count,
                 destinationBoxKey = selected.destinationBox.key,
                 destinationSlotIndex = selected.destination.slotIdIndex,
                 destinationCountBefore = selected.destination.count,

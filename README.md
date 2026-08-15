@@ -220,9 +220,10 @@ release:
   an unknown capacity is not treated as available space.
 - Only one request is sent per pass; replicated container state is read again
   before another move is selected.
-- Every request must produce an observed destination-slot increase on the next
-  scan. A route that does not apply cools down for one minute instead of being
-  retried continuously.
+- Every request must produce an observed destination-slot increase or matching
+  source-slot decrease on the next scan. A route with no observed change at
+  either endpoint cools down for one minute instead of being retried
+  continuously.
 
 ## License
 

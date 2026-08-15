@@ -42,4 +42,33 @@ equal(cooldowns.boundary, nil, "boundary cooldown pruned")
 equal(cooldowns.active, 13, "active cooldown retained")
 equal(cooldowns.malformed, nil, "malformed cooldown pruned")
 
+local pending = {
+    itemId = "Baked_Berries",
+    destinationCountBefore = 10,
+    sourceCountBefore = 20,
+}
+
+equal(Policy.transferOutcome(pending,
+    { itemId = "Baked_Berries", count = 11 },
+    { itemId = "Baked_Berries", count = 20 }), "applied",
+    "destination increase verifies transfer")
+equal(Policy.transferOutcome(pending,
+    { itemId = "Baked_Berries", count = 10 },
+    { itemId = "Baked_Berries", count = 19 }), "applied",
+    "source decrease verifies transfer when destination was consumed")
+equal(Policy.transferOutcome(pending,
+    { itemId = "None", count = 0 },
+    { itemId = "None", count = 0 }), "applied",
+    "emptied source verifies transfer")
+equal(Policy.transferOutcome(pending,
+    { itemId = "Baked_Berries", count = 10 },
+    { itemId = "Baked_Berries", count = 20 }), "cooldown",
+    "unchanged endpoints cool route down")
+equal(Policy.transferOutcome(pending, nil, nil), "cooldown",
+    "missing endpoint snapshots cool route down")
+equal(Policy.transferOutcome(pending,
+    { itemId = "Red_Berries", count = 11 },
+    { itemId = "Baked_Berries", count = 20 }), "cooldown",
+    "unrelated destination item does not verify transfer")
+
 print("runtime_behavior_spec.lua: all tests passed")
