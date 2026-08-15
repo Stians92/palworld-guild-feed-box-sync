@@ -62,11 +62,13 @@ or incompatible box is skipped rather than forced to accept an item.
 
 Balancing does not begin immediately after loading a world. The discovered Feed
 Box set must remain stable for eight checks, which normally takes about 40
-seconds. Building or destroying a Feed Box restarts this waiting period.
+seconds on initial world load. After balancing has become ready once, building
+or destroying a Feed Box uses three stable checks, normally about 10–15 seconds
+once the changed snapshot set is complete.
 
 Afterward, the mod refreshes one Feed Box every half-second, plans approximately
 every five seconds, and submits at most one move per plan. A single move is
-limited to 500 items as well as the source quantity and destination capacity.
+limited to 1,000 items as well as the source quantity and destination capacity.
 Large inventories and multiple food types therefore take time to settle.
 
 Pals can continue eating normally while balancing runs. Their consumption may

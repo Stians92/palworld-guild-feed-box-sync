@@ -76,12 +76,14 @@ decides which boxes receive unavoidable remainders.
 The runtime snapshots one Feed Box every half-second, spreading inventory reads
 across game-thread callbacks instead of scanning several boxes at once. It plans
 at five-second intervals and submits at most one native move per plan, capped at
-500 items and the source and destination stack limits. Large inventories or many
+1,000 items and the source and destination stack limits. Large inventories or many
 item types therefore equalize gradually rather than changing all at once.
 
 Balancing begins after the discovered box set remains stable for eight scans,
-normally about 40 seconds. Building or destroying a box restarts that readiness
-period. The runtime respects the UI's **Ingredients** and **Food** filters.
+normally about 40 seconds. After initial readiness, building or destroying a box
+uses a shorter three-scan readiness check, normally about 10–15 seconds once the
+changed snapshot set is complete. The runtime respects the UI's **Ingredients**
+and **Food** filters.
 Internally, Palworld reports disabled raw ingredients as `Food` and disabled
 prepared meals as `Meal`; these are deny-list identifiers, not the UI labels.
 
@@ -178,9 +180,9 @@ snapshots one box per half-second callback, plans every five seconds, and
 submits at most one move per planning pass. It does not run Lua or touch
 UObjects from UE4SS's asynchronous thread. It fails closed unless the delayed-
 actions API is available and a Feed Box actor reports server authority. Any
-change to the loaded box set restarts its readiness delay. Each pass selects the
-largest capacity-compatible deficit so small corrections caused by live food
-consumption cannot starve larger moves.
+change to the loaded box set restarts its shorter post-startup readiness check.
+Each pass selects the largest capacity-compatible deficit so small corrections
+caused by live food consumption cannot starve larger moves.
 
 The production build respects each Feed Box's category filters. Raw ingredients
 and prepared food are handled independently. Existing contents in filtered-out
@@ -194,7 +196,7 @@ required on the machine running the mod.
 ## Validation status
 
 Single-player validation covers normal and refrigerated Feed Boxes, new and
-existing stacks, live category-filter changes, 500-item batches, distant bases,
+existing stacks, live category-filter changes, 1,000-item batches, distant bases,
 restart recovery, box construction and destruction, full or incompatible
 destinations, Pal consumption, and an extended soak test.
 

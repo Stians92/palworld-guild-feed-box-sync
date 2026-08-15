@@ -66,6 +66,13 @@ equal(Policy.snapshotSetIsFresh({ 0, 1, 2, 3, math.huge }, 5, 3), false,
 equal(Policy.snapshotSetIsFresh({ 0, 1, 2, 3, 6 }, 5, 3), false,
     "snapshot outside freshness window is stale")
 
+equal(Policy.readinessPassTarget(false, 8, 3), 8,
+    "initial world uses conservative readiness target")
+equal(Policy.readinessPassTarget(true, 8, 3), 3,
+    "live box-set change uses shorter readiness target")
+equal(Policy.readinessPassTarget(true, 8, 0), 1,
+    "invalid readiness target fails closed to at least one pass")
+
 local pending = {
     itemId = "Baked_Berries",
     destinationCountBefore = 10,

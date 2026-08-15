@@ -61,6 +61,12 @@ function Policy.snapshotSetIsFresh(ages, boxCount, perTick)
     return true
 end
 
+function Policy.readinessPassTarget(hasReachedReadiness, initialPasses, changePasses)
+    local target = hasReachedReadiness and changePasses or initialPasses
+    if type(target) ~= "number" or target < 1 then return 1 end
+    return math.floor(target)
+end
+
 function Policy.transferOutcome(pending, destinationSlot, sourceSlot)
     if type(pending) ~= "table" then return "cooldown" end
 

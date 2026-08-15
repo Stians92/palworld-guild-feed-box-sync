@@ -41,9 +41,10 @@ same guild.
 [h1]Balancing behavior[/h1]
 
 Food is moved in steps rather than all at once. The mod checks every five
-seconds and moves up to 500 items at a time, so a large collection can take a
+seconds and moves up to 1,000 items at a time, so a large collection can take a
 little while to settle. Syncing normally begins about 40 seconds after loading a
-world. Building or destroying a Feed Box starts that short waiting period again.
+world. Building or destroying a Feed Box uses a shorter 10–15 second readiness
+check after the initial startup.
 
 [h1]Installation[/h1]
 
@@ -132,7 +133,7 @@ Verified in single-player:
 
 - Normal and refrigerated boxes can both send and receive.
 - New stacks and existing stacks balance without duplicating items.
-- Large deficits move in batches of 500.
+- Large deficits move in batches of 1,000.
 - Ingredient and prepared-food filters are respected and update live.
 - Full and incompatible destinations are skipped.
 - Distant bases balance while unloaded from the player's immediate area.

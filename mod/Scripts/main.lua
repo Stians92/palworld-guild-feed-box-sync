@@ -611,6 +611,7 @@ end
 local lastBalanceState
 local readinessSignature
 local readinessPasses = 0
+local hasReachedAutomaticReadiness = false
 local readinessDiagnosticSignature
 local pendingTransfer
 
@@ -622,13 +623,15 @@ local function logBalanceState(state, message)
 end
 
 local function checkAutomaticReadiness(boxes)
+    local passTarget = Policy.readinessPassTarget(hasReachedAutomaticReadiness,
+        Config.INITIAL_READINESS_PASSES, Config.CHANGE_READINESS_PASSES)
     local keys = {}
     for _, box in ipairs(boxes) do
         if not (valid(box.actor) and valid(box.container) and box.guildKey and box.snapshotValid
             and box.slots and #box.slots > 0) then
             readinessSignature = nil
             readinessPasses = 0
-            return false
+            return false, passTarget
         end
         table.insert(keys, box.key)
     end
@@ -637,11 +640,12 @@ local function checkAutomaticReadiness(boxes)
     if signature ~= readinessSignature then
         readinessSignature = signature
         readinessPasses = 1
-        networkItemCache = nil
     else
         readinessPasses = readinessPasses + 1
     end
-    return readinessPasses >= Config.READINESS_PASSES
+    local ready = readinessPasses >= passTarget
+    if ready then hasReachedAutomaticReadiness = true end
+    return ready, passTarget
 end
 
 local function logReadinessDiagnostics(boxes)
@@ -689,6 +693,10 @@ local function verifyPendingTransfer(boxes)
     for _, box in ipairs(boxes) do
         if box.key == pendingTransfer.sourceBoxKey then sourceBox = box break end
     end
+    if destinationBox == nil or not destinationBox.snapshotValid
+        or not valid(destinationBox.container) or destinationBox.slots == nil then
+        return false
+    end
     local destinationSlot
     for _, slot in ipairs(destinationBox and destinationBox.slots or {}) do
         if slot.slotIdIndex == pendingTransfer.destinationSlotIndex then
@@ -700,6 +708,10 @@ local function verifyPendingTransfer(boxes)
     local sourceSnapshot = boxSnapshotByKey[pendingTransfer.sourceBoxKey]
     if not destinationApplied
         and (sourceSnapshot == nil or sourceSnapshot.pass <= pendingTransfer.submitTick) then
+        return false
+    end
+    if not destinationApplied and (sourceBox == nil or not sourceBox.snapshotValid
+        or not valid(sourceBox.container) or sourceBox.slots == nil) then
         return false
     end
 
@@ -752,6 +764,12 @@ local function runBalancePass(boxes)
     if #boxes < 2 then
         readinessSignature = nil
         readinessPasses = 0
+        if #boxes == 0 then
+            hasReachedAutomaticReadiness = false
+            readinessDiagnosticSignature = nil
+            networkItemCache = nil
+            guidLibraryCache = nil
+        end
         logBalanceState("insufficient-boxes", "balance waiting for at least two loaded Feed Boxes")
         return "insufficient-boxes", planMs, submitMs
     end
@@ -764,9 +782,11 @@ local function runBalancePass(boxes)
             "balance waiting for fresh post-transfer endpoint snapshots")
         return "awaiting-verification", planMs, submitMs
     end
-    if not checkAutomaticReadiness(boxes) then
+    local ready, readinessPassTarget = checkAutomaticReadiness(boxes)
+    if not ready then
         logBalanceState("warming-up",
-            string.format("balance waiting for %d stable world-readiness passes", Config.READINESS_PASSES))
+            string.format("balance waiting for %d stable world-readiness passes",
+                readinessPassTarget))
         return "warming-up", planMs, submitMs
     end
     logReadinessDiagnostics(boxes)

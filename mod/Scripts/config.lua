@@ -11,8 +11,9 @@ Config.ENABLE_TRANSFERS = true
 Config.SNAPSHOT_TICK_MS = 500
 Config.SNAPSHOT_BOXES_PER_TICK = 1
 Config.BALANCE_INTERVAL_MS = 5000
-Config.MAX_ITEMS_PER_REQUEST = 500
-Config.READINESS_PASSES = 8
+Config.MAX_ITEMS_PER_REQUEST = 1000
+Config.INITIAL_READINESS_PASSES = 8
+Config.CHANGE_READINESS_PASSES = 3
 Config.ROUTE_COOLDOWN_PASSES = 12
 
 -- Performance instrumentation remains available for game-update diagnostics,
