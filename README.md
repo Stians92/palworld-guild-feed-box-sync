@@ -73,12 +73,11 @@ boxes by their validated guild ID, and plans each food item independently.
 Eligible boxes are assigned equal quantities where possible; stable ordering
 decides which boxes receive unavoidable remainders.
 
-The runtime snapshots up to three Feed Boxes each second, spreading inventory
-reads across game-thread callbacks instead of scanning every box at once. It
-plans at five-second intervals and submits at most one native move per plan,
-capped at 500 items and the source and destination stack limits. Large
-inventories or many item types therefore equalize gradually rather than changing
-all at once.
+The runtime snapshots one Feed Box every half-second, spreading inventory reads
+across game-thread callbacks instead of scanning several boxes at once. It plans
+at five-second intervals and submits at most one native move per plan, capped at
+500 items and the source and destination stack limits. Large inventories or many
+item types therefore equalize gradually rather than changing all at once.
 
 Balancing begins after the discovered box set remains stable for eight scans,
 normally about 40 seconds. Building or destroying a box restarts that readiness
@@ -175,8 +174,8 @@ regression tests and Windows package validation for pushes and pull requests
 targeting `main`.
 
 The automatic executor uses one UE4SS `LoopInGameThreadWithDelay` action. It
-snapshots up to three boxes per one-second callback, plans every five seconds,
-and submits at most one move per planning pass. It does not run Lua or touch
+snapshots one box per half-second callback, plans every five seconds, and
+submits at most one move per planning pass. It does not run Lua or touch
 UObjects from UE4SS's asynchronous thread. It fails closed unless the delayed-
 actions API is available and a Feed Box actor reports server authority. Any
 change to the loaded box set restarts its readiness delay. Each pass selects the
@@ -213,7 +212,9 @@ release:
 ## Safety model
 
 - All UObject work executes on the game thread.
-- Expensive `FindAllOf` scans never run per frame.
+- Feed Boxes are discovered through their concrete-model stream-in hook; the
+  runtime performs no global `FindAllOf` scans and prunes unloaded actors from
+  its cache.
 - Unresolved guild ownership creates an isolated one-box group, so food can
   never cross guild boundaries due to a failed lookup.
 - The planner conserves every item and creates moves rather than copied stacks.

@@ -4,13 +4,14 @@ local Config = {}
 -- authority. Clients may keep the mod installed without submitting moves.
 Config.ENABLE_TRANSFERS = true
 
--- Resolve only a few boxes per game-thread callback, but keep planning and
--- transfer cooldowns on the existing five-second cadence.
-Config.SNAPSHOT_TICK_MS = 1000
-Config.SNAPSHOT_BOXES_PER_TICK = 3
+-- Resolve one box per game-thread callback, but keep planning and transfer
+-- cooldowns on the existing five-second cadence. At two boxes per second an
+-- eleven-box base completes a rotation in about 5.5 seconds without grouping
+-- several reflected inventory reads into one frame.
+Config.SNAPSHOT_TICK_MS = 500
+Config.SNAPSHOT_BOXES_PER_TICK = 1
 Config.BALANCE_INTERVAL_MS = 5000
 Config.MAX_ITEMS_PER_REQUEST = 500
-Config.FULL_DISCOVERY_EVERY_TICKS = 60
 Config.READINESS_PASSES = 8
 Config.ROUTE_COOLDOWN_PASSES = 12
 

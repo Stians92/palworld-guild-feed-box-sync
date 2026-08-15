@@ -11,7 +11,6 @@ local boxSnapshotByKey = {}
 local snapshotCursor = 1
 local snapshotTick = 0
 local lastPlanTick = 0
-local discoveryTick = 0
 local stableObjectKey
 local reflectedMemberCache = { functions = {}, properties = {} }
 local networkItemCache
@@ -391,22 +390,6 @@ local function resolveBox(actor)
     box.slots, box.counts, box.slotPath, box.snapshotValid = readSlotSnapshot(box.container)
     box.filterOff, box.filterDiagnostic, box.filterReadValid = readFilterOffSet(box.container)
     return box
-end
-
-local function refreshActorCache()
-    local refreshed = {}
-    for _, definition in ipairs(Defs.FEED_BOX_CLASSES) do
-        if not definition.cooled or Config.INCLUDE_COOLED_FEED_BOX then
-            local found = FindAllOf(definition.class)
-            if found then
-                for _, actor in ipairs(found) do
-                    if valid(actor) then refreshed[stableObjectKey(actor)] = actor end
-                end
-            end
-        end
-    end
-    actorByKey = refreshed
-    discoveryTick = 0
 end
 
 local function boxAcceptsItem(box, itemTypeB)
@@ -838,10 +821,6 @@ local function workerTick()
     local perfEnabled = Config.ENABLE_PERF_LOGGING == true
     local tickStarted = perfEnabled and os.clock() or 0
     snapshotTick = snapshotTick + 1
-    discoveryTick = discoveryTick + 1
-    if next(actorByKey) == nil or discoveryTick >= Config.FULL_DISCOVERY_EVERY_TICKS then
-        refreshActorCache()
-    end
 
     for key, actor in pairs(actorByKey) do
         if not valid(actor) then

@@ -11,5 +11,7 @@ assert(not source:find("LoopAsync", 1, true),
     "runtime must not execute Lua on UE4SS's async thread")
 assert(not source:find("ExecuteInGameThread(", 1, true),
     "runtime must not queue a second game-thread callback from its loop")
+assert(not source:find("FindAllOf", 1, true),
+    "runtime must use stream-in hooks instead of global object scans")
 
 print("runtime_policy_spec.lua: all tests passed")
