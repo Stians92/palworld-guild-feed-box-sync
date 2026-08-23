@@ -57,7 +57,7 @@ check after the initial startup.
 [b]Co-op:[/b] Install Guild Feed Box Sync on the player hosting the world. Other
 players are intended to join without installing it and should continue to see
 ordinary Feed Boxes. This has not yet been confirmed with an unmodded guest, so
-multiplayer support should be considered experimental in version 0.4.0.
+multiplayer support should be considered experimental in version 0.4.1.
 
 Windows dedicated-server files are included, but dedicated-server use and
 servers containing multiple guilds have not yet been tested.
@@ -117,6 +117,12 @@ Feed Box scans with event-driven discovery and spreading inventory snapshots
 across game-thread callbacks. Live construction and destruction now use a
 shorter readiness check, transfer verification handles transient box state more
 safely, and each request can move up to 1,000 items.
+
+**0.4.1 change note:** Fixes synchronization becoming permanently stuck when a
+base was deconstructed but its Feed Boxes were left standing. Feed Boxes outside
+an active base are now ignored without blocking other bases, are picked up again
+if a base is rebuilt around them, and pending transfers recover safely when a
+box becomes ineligible.
 
 Every future upload must change the `Version` string in `mod/Info.json` before
 building the package.

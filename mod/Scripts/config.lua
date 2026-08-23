@@ -21,6 +21,12 @@ Config.ROUTE_COOLDOWN_PASSES = 12
 Config.ENABLE_PERF_LOGGING = false
 Config.PERF_LOG_THRESHOLD_MS = 5
 
+-- Change-driven diagnostics for investigating retained Feed Box actors. Keep
+-- disabled in release builds; local diagnostic builds may enable them without
+-- changing participation or transfer behavior.
+Config.ENABLE_STALE_BOX_DEBUG_LOGGING = false
+Config.STALE_BOX_DEBUG_REMINDER_TICKS = 120
+
 -- Include the refrigerated late-game Feed Box as another vanilla feed box.
 Config.INCLUDE_COOLED_FEED_BOX = true
 

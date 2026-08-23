@@ -73,6 +73,15 @@ equal(Policy.readinessPassTarget(true, 8, 3), 3,
 equal(Policy.readinessPassTarget(true, 8, 0), 1,
     "invalid readiness target fails closed to at least one pass")
 
+equal(Policy.boxParticipationFailure(true, true, true, "guild", true, 6), nil,
+    "fully resolved base box participates")
+equal(Policy.boxParticipationFailure(true, false, true, nil, true, 6), "base-invalid",
+    "stranded box outside a base is excluded")
+equal(Policy.boxParticipationFailure(true, true, true, nil, true, 6), "guild-unresolved",
+    "box without guild ownership is excluded")
+equal(Policy.boxParticipationFailure(true, true, true, "guild", true, 0), "slots-empty",
+    "box without an initialized inventory is excluded")
+
 local pending = {
     itemId = "Baked_Berries",
     destinationCountBefore = 10,

@@ -21,13 +21,13 @@ still awaits multiplayer validation.
 
 ## Current status
 
-Version 0.4.0 substantially reduces game-thread work during active balancing by
-caching stable reflected metadata and native helpers and by reading each Feed Box
-slot array once per pass. It also fails closed when a destination filter cannot
-be read and bounds expired route cooldown state. Automatic transfers remain
-behind the delayed readiness gate and use only the native item operation verified
-against vanilla Feed Box UI behavior. See the [user guide](docs/USER-GUIDE.md)
-for installation, expected behavior, and troubleshooting.
+Version 0.4.1 fixes a permanent readiness stall caused by Feed Boxes left behind
+after their base was deconstructed. Boxes without a current base and guild are
+excluded until they become eligible again; rebuilding a base around them admits
+them automatically. Automatic transfers remain behind the delayed readiness gate
+and use only the native item operation verified against vanilla Feed Box UI
+behavior. See the [user guide](docs/USER-GUIDE.md) for installation, expected
+behavior, and troubleshooting.
 
 ## Requirements
 
@@ -63,7 +63,7 @@ yet been validated with an unmodded client on a modded host.
 For a Windows dedicated server, enable global mod loading and list
 `UE4SSExperimentalPW` before `GuildFeedBox` in `Mods/PalModSettings.ini`. The
 package contains the official Windows server installation rule, but dedicated-
-server runtime remains untested and should be treated as experimental in 0.4.0.
+server runtime remains untested and should be treated as experimental in 0.4.1.
 
 ## How synchronization works
 
@@ -71,7 +71,8 @@ This is periodic redistribution, not a virtual shared inventory. The host reads
 the existing stacks in every loaded normal and refrigerated Feed Box, groups
 boxes by their validated guild ID, and plans each food item independently.
 Eligible boxes are assigned equal quantities where possible; stable ordering
-decides which boxes receive unavoidable remainders.
+decides which boxes receive unavoidable remainders. Feed Boxes outside an active
+base are ignored until they belong to a base and guild again.
 
 The runtime snapshots one Feed Box every half-second, spreading inventory reads
 across game-thread callbacks instead of scanning several boxes at once. It plans
@@ -217,8 +218,8 @@ release:
 - Feed Boxes are discovered through their concrete-model stream-in hook; the
   runtime performs no global `FindAllOf` scans and prunes unloaded actors from
   its cache.
-- Unresolved guild ownership creates an isolated one-box group, so food can
-  never cross guild boundaries due to a failed lookup.
+- Feed Boxes without a valid base or resolved guild ownership are excluded, so
+  they cannot block ready boxes or transfer food across guild boundaries.
 - The planner conserves every item and creates moves rather than copied stacks.
 - Every mutation uses a native move operation with a fresh request GUID and is
   capped by source quantity and destination stack capacity.

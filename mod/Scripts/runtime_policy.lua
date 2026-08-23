@@ -67,6 +67,17 @@ function Policy.readinessPassTarget(hasReachedReadiness, initialPasses, changePa
     return math.floor(target)
 end
 
+function Policy.boxParticipationFailure(actorValid, baseValid, containerValid,
+    guildKey, snapshotValid, slotCount)
+    if not actorValid then return "actor-invalid" end
+    if not baseValid then return "base-invalid" end
+    if not containerValid then return "container-invalid" end
+    if guildKey == nil then return "guild-unresolved" end
+    if not snapshotValid then return "snapshot-invalid" end
+    if type(slotCount) ~= "number" or slotCount <= 0 then return "slots-empty" end
+    return nil
+end
+
 function Policy.transferOutcome(pending, destinationSlot, sourceSlot)
     if type(pending) ~= "table" then return "cooldown" end
 

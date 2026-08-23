@@ -41,9 +41,11 @@ Both Feed Box types can send and receive:
 - Feed Box
 - Refrigerated Feed Box
 
-Boxes at one base and boxes at different bases can participate. The mod never
-intentionally moves food between different guilds. Multiple guilds on the same
-server have not yet been tested, so that setup remains experimental.
+Boxes at one base and boxes at different bases can participate. Feed Boxes left
+outside an active base are ignored; if a base is rebuilt around them, they become
+eligible again automatically. The mod never intentionally moves food between
+different guilds. Multiple guilds on the same server have not yet been tested,
+so that setup remains experimental.
 
 ## Filters and Full Boxes
 
@@ -102,9 +104,10 @@ Known limitations are listed in [KNOWN-ISSUES.md](../KNOWN-ISSUES.md).
 
 ## Compatibility Status
 
-Version 0.4.0 has been tested in single-player with normal and refrigerated Feed
+Version 0.4.1 has been tested in single-player with normal and refrigerated Feed
 Boxes, distant bases, category filters, full destinations, construction and
-destruction, restarts, and active Pal consumption.
+destruction, base deconstruction and reconstruction around retained Feed Boxes,
+restarts, and active Pal consumption.
 
 The following scenarios are not yet verified:
 

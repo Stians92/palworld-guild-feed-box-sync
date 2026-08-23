@@ -8,6 +8,7 @@ local MOD = "GuildFeedBox"
 local concreteByActorKey = {}
 local actorByKey = {}
 local boxSnapshotByKey = {}
+local boxDiagnosticByKey = {}
 local snapshotCursor = 1
 local snapshotTick = 0
 local lastPlanTick = 0
@@ -392,6 +393,52 @@ local function resolveBox(actor)
     return box
 end
 
+local function boxReadinessFailure(box)
+    return Policy.boxParticipationFailure(
+        valid(box.actor), valid(box.base), valid(box.container), box.guildKey,
+        box.snapshotValid, box.slots and #box.slots or 0)
+end
+
+local function objectDiagnostic(object, path)
+    if not valid(object) then return "INVALID via " .. tostring(path or "none") end
+    return stableObjectKey(object) .. " via " .. tostring(path or "unknown")
+end
+
+local function logBoxDiagnostic(box)
+    if Config.ENABLE_STALE_BOX_DEBUG_LOGGING ~= true then return end
+    local failure = boxReadinessFailure(box)
+    local signature = table.concat({
+        failure or "ready",
+        objectDiagnostic(box.model, box.modelPath),
+        objectDiagnostic(box.module, box.modulePath),
+        objectDiagnostic(box.container, box.containerPath),
+        objectDiagnostic(box.base, box.basePath),
+        tostring(box.guildKey),
+        tostring(box.guildPath),
+        tostring(box.snapshotValid),
+        tostring(box.slots and #box.slots or 0),
+        tostring(box.slotPath),
+    }, "\n")
+    local previous = boxDiagnosticByKey[box.key]
+    local reminderTicks = math.max(1, Config.STALE_BOX_DEBUG_REMINDER_TICKS or 120)
+    local reminderDue = failure and (previous == nil
+        or snapshotTick - (previous.lastLogTick or 0) >= reminderTicks)
+    if previous == nil or previous.signature ~= signature or reminderDue then
+        log(string.format(
+            "DEBUG box=%s readiness=%s actor=%s model={%s} module={%s} container={%s} base={%s} guild=%s via %s snapshot=%s slots=%d via %s",
+            box.key, failure or "ready", objectDiagnostic(box.actor, "capture hook"),
+            objectDiagnostic(box.model, box.modelPath),
+            objectDiagnostic(box.module, box.modulePath),
+            objectDiagnostic(box.container, box.containerPath),
+            objectDiagnostic(box.base, box.basePath), tostring(box.guildKey),
+            tostring(box.guildPath or "none"), tostring(box.snapshotValid),
+            box.slots and #box.slots or 0, tostring(box.slotPath or "none")))
+        boxDiagnosticByKey[box.key] = { signature = signature, lastLogTick = snapshotTick }
+    elseif previous then
+        previous.signature = signature
+    end
+end
+
 local function boxAcceptsItem(box, itemTypeB)
     return Policy.boxAcceptsItem(box.filterReadValid, box.filterOff, itemTypeB, Defs)
 end
@@ -627,11 +674,11 @@ local function checkAutomaticReadiness(boxes)
         Config.INITIAL_READINESS_PASSES, Config.CHANGE_READINESS_PASSES)
     local keys = {}
     for _, box in ipairs(boxes) do
-        if not (valid(box.actor) and valid(box.container) and box.guildKey and box.snapshotValid
-            and box.slots and #box.slots > 0) then
+        local failure = boxReadinessFailure(box)
+        if failure then
             readinessSignature = nil
             readinessPasses = 0
-            return false, passTarget
+            return false, passTarget, box, failure
         end
         table.insert(keys, box.key)
     end
@@ -645,7 +692,7 @@ local function checkAutomaticReadiness(boxes)
     end
     local ready = readinessPasses >= passTarget
     if ready then hasReachedAutomaticReadiness = true end
-    return ready, passTarget
+    return ready, passTarget, nil, nil
 end
 
 local function logReadinessDiagnostics(boxes)
@@ -693,7 +740,14 @@ local function verifyPendingTransfer(boxes)
     for _, box in ipairs(boxes) do
         if box.key == pendingTransfer.sourceBoxKey then sourceBox = box break end
     end
-    if destinationBox == nil or not destinationBox.snapshotValid
+    if destinationBox == nil or sourceBox == nil then
+        log(string.format(
+            "BALANCE could not verify %s because an endpoint is no longer eligible; replanning",
+            pendingTransfer.itemId))
+        pendingTransfer = nil
+        return true
+    end
+    if not destinationBox.snapshotValid
         or not valid(destinationBox.container) or destinationBox.slots == nil then
         return false
     end
@@ -782,11 +836,14 @@ local function runBalancePass(boxes)
             "balance waiting for fresh post-transfer endpoint snapshots")
         return "awaiting-verification", planMs, submitMs
     end
-    local ready, readinessPassTarget = checkAutomaticReadiness(boxes)
+    local ready, readinessPassTarget, failedBox = checkAutomaticReadiness(boxes)
     if not ready then
         logBalanceState("warming-up",
             string.format("balance waiting for %d stable world-readiness passes",
                 readinessPassTarget))
+        if failedBox and Config.ENABLE_STALE_BOX_DEBUG_LOGGING == true then
+            logBoxDiagnostic(failedBox)
+        end
         return "warming-up", planMs, submitMs
     end
     logReadinessDiagnostics(boxes)
@@ -844,9 +901,13 @@ local function workerTick()
 
     for key, actor in pairs(actorByKey) do
         if not valid(actor) then
+            if Config.ENABLE_STALE_BOX_DEBUG_LOGGING == true then
+                log("DEBUG purging invalid captured Feed Box actor: " .. tostring(key))
+            end
             actorByKey[key] = nil
             concreteByActorKey[key] = nil
             boxSnapshotByKey[key] = nil
+            boxDiagnosticByKey[key] = nil
         end
     end
     for key in pairs(boxSnapshotByKey) do
@@ -860,7 +921,9 @@ local function workerTick()
     for _, key in ipairs(snapshotKeys) do
         local actor = actorByKey[key]
         if valid(actor) then
-            boxSnapshotByKey[key] = { box = resolveBox(actor), pass = snapshotTick }
+            local box = resolveBox(actor)
+            boxSnapshotByKey[key] = { box = box, pass = snapshotTick }
+            logBoxDiagnostic(box)
         end
     end
     local snapshotMs = perfEnabled and (os.clock() - tickStarted) * 1000 or 0
@@ -876,7 +939,9 @@ local function workerTick()
     for _, key in ipairs(sortedKeys) do
         local snapshot = boxSnapshotByKey[key]
         table.insert(ages, snapshot and snapshotTick - snapshot.pass or math.huge)
-        if snapshot then table.insert(boxes, snapshot.box) end
+        if snapshot and boxReadinessFailure(snapshot.box) == nil then
+            table.insert(boxes, snapshot.box)
+        end
     end
     if #sortedKeys > 0 and not Policy.snapshotSetIsFresh(
         ages, #sortedKeys, Config.SNAPSHOT_BOXES_PER_TICK) then
@@ -903,7 +968,10 @@ safe("register concrete-model hook", function()
             local className = actor:GetClass():GetFName():ToString()
             if feedBoxClassSet[className] then
                 local key = stableObjectKey(actor)
-                if actorByKey[key] ~= actor then boxSnapshotByKey[key] = nil end
+                if actorByKey[key] ~= actor then
+                    boxSnapshotByKey[key] = nil
+                    boxDiagnosticByKey[key] = nil
+                end
                 actorByKey[key] = actor
                 concreteByActorKey[key] = model
                 log(string.format("captured concrete model for %s: %s class=%s",
@@ -932,5 +1000,6 @@ if Config.ENABLE_TRANSFERS then
 end
 
 log(string.format(
-    "loaded production build. automatic transfers=%s snapshot interval=%dms planning interval=%dms.",
+    "loaded %s build. automatic transfers=%s snapshot interval=%dms planning interval=%dms.",
+    Config.ENABLE_STALE_BOX_DEBUG_LOGGING == true and "stale-box diagnostic" or "production",
     tostring(balanceLoopStarted), Config.SNAPSHOT_TICK_MS, Config.BALANCE_INTERVAL_MS))
