@@ -21,12 +21,13 @@ still awaits multiplayer validation.
 
 ## Current status
 
-Version 0.4.1 fixes a permanent readiness stall caused by Feed Boxes left behind
-after their base was deconstructed. Boxes without a current base and guild are
-excluded until they become eligible again; rebuilding a base around them admits
-them automatically. Automatic transfers remain behind the delayed readiness gate
-and use only the native item operation verified against vanilla Feed Box UI
-behavior. See the [user guide](docs/USER-GUIDE.md) for installation, expected
+Version 0.4.2 fixes a crash on world load with UE4SS 4.0.0, which the UE4SS
+Workshop item updated to in December 2026. Version 0.4.1 fixed a permanent
+readiness stall caused by Feed Boxes left behind after their base was
+deconstructed. Boxes without a current base and guild are excluded until they
+become eligible again; rebuilding a base around them admits them automatically.
+Automatic transfers remain behind the delayed readiness gate and use only the
+native item operation verified against vanilla Feed Box UI behavior. See the [user guide](docs/USER-GUIDE.md) for installation, expected
 behavior, and troubleshooting.
 
 ## Requirements
@@ -34,7 +35,7 @@ behavior, and troubleshooting.
 - Steam Palworld revision `82182`, from the 2026-07-30 build. Later game updates
   may require a compatible mod release.
 - Windows for dedicated-server use (the current official server-mod limitation)
-- [UE4SS Experimental (Palworld), Workshop item `3625223587`](https://steamcommunity.com/sharedfiles/filedetails/?id=3625223587)
+- [UE4SS (formerly UE4SS Experimental (Palworld)), Workshop item `3625223587`](https://steamcommunity.com/sharedfiles/filedetails/?id=3625223587)
 - Exactly one UE4SS installation
 
 Do not combine the Workshop UE4SS installation with a manual `dwmapi.dll`; that
@@ -44,7 +45,7 @@ loads UE4SS twice and can cause collisions.
 
 For a Steam listen host or single-player game:
 
-1. Subscribe to **UE4SS Experimental (Palworld)**, Workshop item `3625223587`.
+1. Subscribe to **UE4SS**, Workshop item `3625223587`.
 2. Subscribe to Guild Feed Box Sync.
 3. In Palworld, open **Options > Mod Management**, enable both mods, and restart
    the game.
@@ -63,7 +64,7 @@ yet been validated with an unmodded client on a modded host.
 For a Windows dedicated server, enable global mod loading and list
 `UE4SSExperimentalPW` before `GuildFeedBox` in `Mods/PalModSettings.ini`. The
 package contains the official Windows server installation rule, but dedicated-
-server runtime remains untested and should be treated as experimental in 0.4.1.
+server runtime remains untested and should be treated as experimental in 0.4.2.
 
 ## How synchronization works
 

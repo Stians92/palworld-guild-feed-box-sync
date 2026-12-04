@@ -12,7 +12,7 @@ file.
 
 - The Steam version of Palworld on Windows
 - Exactly one Palworld-compatible UE4SS installation, such as
-  [UE4SS Experimental (Palworld)](https://steamcommunity.com/sharedfiles/filedetails/?id=3625223587)
+  [UE4SS](https://steamcommunity.com/sharedfiles/filedetails/?id=3625223587)
 - The `GuildFeedBox-<Version>-manual.zip` archive from the matching
   [GitHub Release](https://github.com/Stians92/palworld-guild-feed-box-sync/releases)
 

@@ -49,7 +49,7 @@ check after the initial startup.
 [h1]Installation[/h1]
 
 [olist]
-[*]Subscribe to [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3625223587]UE4SS Experimental (Palworld)[/url].
+[*]Subscribe to [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3625223587]UE4SS[/url].
 [*]Subscribe to Guild Feed Box Sync.
 [*]Enable both under [b]Options > Mod Management[/b], then restart Palworld.
 [/olist]
@@ -123,6 +123,10 @@ base was deconstructed but its Feed Boxes were left standing. Feed Boxes outside
 an active base are now ignored without blocking other bases, are picked up again
 if a base is rebuilt around them, and pending transfers recover safely when a
 box becomes ineligible.
+
+**0.4.2 change note:** Fixes a crash when loading a world with UE4SS 4.0.0,
+the version the UE4SS Workshop item updated to in December 2026. Thanks to
+SirViver for diagnosing the cause.
 
 Every future upload must change the `Version` string in `mod/Info.json` before
 building the package.

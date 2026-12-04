@@ -1,7 +1,7 @@
 {
   "ModName": "Guild Feed Box Sync",
   "PackageName": "GuildFeedBox",
-  "Version": "0.4.1",
+  "Version": "0.4.2",
   "DebugMode": false,
   "MinRevision": 82182,
   "Author": "Stians92",

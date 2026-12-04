@@ -37,12 +37,23 @@ local function valid(object)
     return ok and isValid
 end
 
+-- Only hook params and array elements (Remote/LocalUnrealParam) need :get().
+-- Never compare the result with `==`: on UE4SS 4.0, UObject == RemoteUnrealParam
+-- runs UObject's __eq, which makes a virtual call on the param as if it were a
+-- UObject and crashes the game natively (pcall cannot catch it). Calling :get()
+-- on a plain UObject is also avoided: on 4.0 it returns a placeholder object
+-- holding UE4SS's invalid-pointer sentinel. See RE-UE4SS issue #1512.
+local unrealParamTypes = { RemoteUnrealParam = true, LocalUnrealParam = true }
+
 local function unwrap(value)
-    if value == nil then return nil end
+    if type(value) ~= "userdata" then return value end
     for _ = 1, 2 do
+        local kind
+        pcall(function() kind = value:type() end)
+        if not unrealParamTypes[kind] then break end
         local unwrapped
         local ok = pcall(function() unwrapped = value:get() end)
-        if not ok or unwrapped == nil or unwrapped == value then break end
+        if not ok or unwrapped == nil or rawequal(unwrapped, value) then break end
         value = unwrapped
     end
     return value

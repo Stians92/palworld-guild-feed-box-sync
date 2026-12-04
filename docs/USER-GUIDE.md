@@ -7,7 +7,7 @@ recipe, technology unlock, or separate shared inventory.
 
 ## Installation
 
-1. Subscribe to [UE4SS Experimental (Palworld)](https://steamcommunity.com/sharedfiles/filedetails/?id=3625223587).
+1. Subscribe to [UE4SS](https://steamcommunity.com/sharedfiles/filedetails/?id=3625223587).
 2. Subscribe to [Guild Feed Box Sync](https://steamcommunity.com/sharedfiles/filedetails/?id=3780425019).
 3. Open **Options > Mod Management** in Palworld and enable both mods.
 4. Restart Palworld before loading the world.
@@ -80,7 +80,7 @@ briefly create a new difference for the mod to correct.
 
 If food is not moving:
 
-1. Confirm both Guild Feed Box Sync and UE4SS Experimental are enabled.
+1. Confirm both Guild Feed Box Sync and UE4SS are enabled.
 2. Restart Palworld after enabling or updating either mod.
 3. Wait at least 40 seconds without building or destroying a Feed Box.
 4. Confirm there are at least two eligible boxes owned by the same guild.
